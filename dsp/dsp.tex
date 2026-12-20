@@ -4,7 +4,7 @@
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{physics}
-\usepackage{hyperref}
+\usepackage[hidelinks]{hyperref}
 \usepackage{mathtools}
 
 \title{ELEN4810 -- Digital Signal Processing}
@@ -671,7 +671,7 @@ $s(t)$ will have frequency harmonics of integer multiples of
 \]
 
 \subsection{Fourier Representation of Sampling}
-We would like to use the property that $x_c(t)s(t) \leftrightarrows X_c(e^\jw) * S(e^\jw)$. Since $s(t)$ is periodic, we can use the Fourier Series.
+We would like to use the property that $x_c(t)s(t) \longleftrightarrow X_c(e^\jw) * S(e^\jw)$. Since $s(t)$ is periodic, we can use the Fourier Series.
 \[
     s(t) = \sum_{n=-\infty}^\infty \delta(t-nT) = \sum_{k=-\infty}^\infty c_k
  e^{jk\Omega_s t}
@@ -725,9 +725,127 @@ To match frequencies,
 \[ X(e^\jw) =X_s(\frac{j\omega}{T}) \]
 and the periodicities line up as expected.
 
+\section{The DFT and circular convolution}
+The Discrete Fourier Transform is an alternative representation of finite-duration sequences. Consider $x[n]$ of finite length (nonzero only on $0\le n < N$). Construct the periodic extension $\tilde{x}[n+rN] = x[n]$. Taking the Discrete Fourier Series (DFS) $\tilde{X}[k]$ of this sequence yields the DFT $X[k]$.
+
+We define $W_N^{-kn} = e^{j\qty(\frac{2\pi}{N}) kn}$ as a convenient shorthand for exponential terms.
+The DFS formula
+\[
+    \tilde{X}[n]
+        = \sum_{n=0}^{N-1} \tilde{x}[n] W_N^{kn}
+        = \sum_{n=0}^{N-1} \tilde{x}[n] e^{-j\qty(\frac{2\pi}{N})kn}
+\]
+\[
+    \tilde{x}[n]
+        = \frac{1}{N} \sum_{n=0}^{N-1} \tilde{X}[k] W_N^{-kn}
+    = \frac{1}{N} \sum_{k=0}^{N-1} \tilde{X}[k]e^{j\qty(\frac{2\pi}{N}) kn}
+\]
+\subsection{Derivations}
+The harmonically related exponentials $e_k[n] = e^{j\qty(\frac{2\pi}{N})kn}$, have the property that $e_{k+N} = e_k$. Further, they are normal:
+
+\[
+    \sum_{n=0}^{N-1} e^{j\frac{2\pi}{N}k_1 n}e^{j\frac{2\pi}{N}k_2 n} = \sum_{n=0}^{N-1} e^{j\frac{2\pi}{N}(k_1-k_2) n}
+\]
+which is $0$ for $k_1\ne k_2$ and $N$ for $k_1=k_2$ (assuming $k \equiv r \mod N$). A normalization factor of $\frac{1}{\sqrt{N}}$ can make this basis orthonormal.
+Thus, only $N$ distinct bases are possible and $N$ values of $\tilde{x}[k]$ are sufficient to specify the entire sequence.
+
+If we take the DFT synthesis formula for given, using the orthonormal basis to sample coefficients from the synthesis formula yields the formula for $\tilde{X}[r]$ from $\tilde{x}[n]$, proving the DFT formula.
+
+\subsection{Properties of the DFS}
+\subsubsection{Periodic Convolution}
+The periodic convolution of two $N$-periodic sequences (over a single period\footnote{In general, the convolution of two periodic sequences would likely diverge.}) is
+\[
+    \tilde{x}_3[n] = \sum_{m=0}^{N-1} \tilde{x}_1[m]\tilde{x}_2[n-m]
+\]
+and the DFS is
+\[
+    \tilde{X}_3[k]
+    = \sum_{m=0}^{N-1} \sum_{n=0}^{N-1} \tilde{x}_1[m]\tilde{x}_2[n-m] W_N^{kn}
+    = \sum_{m=0}^{N-1} \tilde{x}_1[m]W_N^{km}\tilde{X}_2[k] = \tilde{X}_1[k]\tilde{X}_2[k]
+\]
+By duality,
+\[
+\tilde{x}_1[n]
+\tilde{x}_2[n]
+=
+\frac{1}{N} \sum_{n=0}^{N-1} \tilde{X}_1[l] \tilde{X}_2[k-l]
+\]
+\subsubsection{Linearity}
+For sequences of common period length $N$,
+\[a\tilde{x_1}[n] + b\tilde{x_2}[n] \longleftrightarrow a\tilde{X_1}[k] + a\tilde{X_2}[k]\]
+\subsubsection{Time Shift} \label{dfs:ts}
+For $\tilde{y}[n] = \tilde{x}[n-m]$, letting $r=n-m$ helps us see that time shifts are modulations in frequency
+\[\tilde{Y}[k] = W_N^{km}\tilde{X}[k]\]
+\subsubsection{Duality}
+Considering $N\tilde{x}[-n]$, we see duality as
+\[
+    N\tilde{x}[-n] = \sum_{k=0}^{N-1}\tilde{X}[k]W_N^{kn}
+\]
+which, interchanging the labels $n$ and $k$
+\[
+    N\tilde{x}[-k] = \sum_{n=0}^{N-1}\tilde{X}[n]W_N^{kn}
+\]
+which is the DFS of $\tilde{X}[n]$, in short \[
+    \tilde{X}[n]\longleftrightarrow N\tilde{x}[-k]
+\]
+
+\subsubsection{Modulation}
+This is dual to \ref{dfs:ts}.
+\[
+    W_N^{-ln}\tilde{x}[n] \longleftrightarrow \tilde{X}[k-l]
+\]
+\subsubsection{Conjugation}
+\[
+    \overline{\tilde{x}[n]} \longleftrightarrow \overline{\tilde{X}[-k]}
+\]
+\subsubsection{Time Reversal}
+\[
+    \tilde{x}[-n] \longleftrightarrow \tilde{X}[-k]
+\]
+\subsubsection{Parseval's Theorem}
+\[
+    \sum_{n=0}^{N-1}\qty|\tilde{x}[n]|^2 = \frac{1}{N}\sum_{k=0}^{N-1}\qty|\tilde{X}[k]|^2
+\]
+
+\subsection{DFS samples the DTFT}
+\subsubsection{The DTFT of a Periodic Sequence}
+Since
+\[
+    \tilde{x}[n] = \frac{1}{N} \sum_{k=0}^{N-1} \tilde{X}[k] e^{j\omega_k n}
+\]
+with $\omega_k = \frac{2\pi k}{N}$, we can apply $e^{j\omega_k n} \longleftrightarrow 2\pi \sum_{r=-\infty}^\infty \delta(\omega - \omega_k - 2\pi r)$ and the periodicity of $\tilde{X}[k]$ to write that
+\[
+    \tilde{X}(e^\jw) = \frac{2\pi}{N}\sum_{k=-\infty}^\infty\tilde{X}[k]\delta\qty(\omega-\frac{2\pi k}{N})
+\]
+
+\subsubsection{The Inverse DTFT of a Periodic Sequence}
+Choosing $0<\epsilon<\frac{2\pi}{N}$ so no delta gets caught at the edge of the integration window,
+\[
+\frac{1}{2\pi}\int_{-\epsilon}^{2\pi-\epsilon}\tilde{X}(e^\jw)e^{\jw n}\,d\w
+= \frac{1}{N}\sum_{k=-\infty}^\infty \tilde{X}[k]\int_{-\epsilon}^{2\pi-\epsilon}\delta\qty(\omega - \frac{2\pi k}{N})e^{\jw n}\,d\w
+= \frac{1}{N}\sum_{k=-\infty}^\infty \tilde{X}[k] e^{j \frac{2\pi k}{N} n} = \tilde{x}[n]
+\]
+
+\subsubsection{Repeating a Finite-Length Sequence}
+For a finite record $x[n]=0$ for $0\le n<N-1$, convolving it with an $N$ periodic impulse train $\tilde{p}[n] = \sum_{r=-\infty}^\infty \delta[n-rN]$ produces a periodic $\tilde{x}[n]$ with non-overlapping copies
+\[
+    \tilde{x}[n] =x[n]*\tilde{p}[n] \sum_{r=-\infty}^\infty x[n-rN]
+\]
+The DTFT of the original $x[n]$ (one period) is
+\[
+    X(e^\jw) = \sum_{n=0}^{N-1} x[n]e^{-\jw n}
+     = \sum_{n=0}^{N-1} \tilde{x}[n]e^{-\jw n}
+\]
+and taking $\w=\frac{2\pi k}{N}$ produces the DFS analysis equation
+\[
+    X(e^{j\frac{2\pi}{N} k})
+    = \sum_{n=0}^{N-1} \tilde{x}[n]e^{-j\frac{2\pi}{N} nk}
+    = \sum_{n=0}^{N-1} \tilde{x}[n]W_N^{kn} =\tilde{X}[k]
+\]
+so the DFS coefficients are samples of the DTFT at intervals of $\frac{2\pi}{N}$.
+
 \iffalse
 
-\section{The DFT and circular convolution}
 \section{FFTs, windows, and spectral leakage}
 \section{Short-time Fourier analysis}
 \section{The z-transform and region of convergence}
