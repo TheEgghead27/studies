@@ -1,5 +1,6 @@
 \documentclass{article}
 \usepackage{graphicx} % Required for inserting images
+\usepackage[letterpaper, total={7in,9.5in}]{geometry}
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{physics}
@@ -647,7 +648,82 @@ If $y[n] = x[n]w[n]$, then, assuming we can change the order of integration and 
 \end{align*}
 which corresponds with a CT convolution between the DTFTs.
 
+These theorems can be applied to help solve for inverse-DTFT problems by setting $x[n] = \delta[n]$, $X(e^\jw)=1$.
+
 \section{Sampling, reconstruction, and rate conversion}
+We sample a CT signal to produce a DT signal.
+We sample periodically at time intervals $T$ for $-\infty<n<\infty$.
+\[
+    x[n] = x_c(nT)
+\]
+This can be mathematically modeled as the modulation of the CT signal with a $T$-periodic series of deltas $s(t)$.
+\[
+    s(t) = \sum_{n=-\infty}^\infty \delta(t-nT)
+\]
+\[
+    x_s(t) = x_c(t)\cdot s(t) = \sum_{n=-\infty}^\infty x_c(t)\delta(t-nT) = \sum_{-\infty}^\infty x_c(nT)\delta(t-nT)
+\]
+with an additional conversion step mapping $x[n]= x_c(nT)$.
+
+$s(t)$ will have frequency harmonics of integer multiples of
+\[
+    \Omega_s = \frac{2\pi}{T} = 2\pi f_s
+\]
+
+\subsection{Fourier Representation of Sampling}
+We would like to use the property that $x_c(t)s(t) \leftrightarrows X_c(e^\jw) * S(e^\jw)$. Since $s(t)$ is periodic, we can use the Fourier Series.
+\[
+    s(t) = \sum_{n=-\infty}^\infty \delta(t-nT) = \sum_{k=-\infty}^\infty c_k
+ e^{jk\Omega_s t}
+ \]
+ \[
+    c_k
+        = \frac{1}{T} \int_{-\frac\pi2}^{\frac\pi2} s(t)e^{-jk\Omega_s t}\,dt
+        = \frac{1}{T} \int_{-\frac\pi2}^{\frac\pi2} \delta(t)e^{-jk\Omega_s t}\,dt
+        = \frac{1}{T}
+\]
+so
+\[
+    s(t) = \frac{1}{T} \sum_{k=-\infty}^\infty e^{jk\Omega_a t}
+ \]
+ \[
+    S(j\Omega) = \frac{2\pi}{T} \sum_{k=-\infty}^\infty \delta(\Omega - k\Omega_s)
+ \]
+ and the spectrum of $x_s(t)$ becomes
+ \[
+    X_s(j\Omega)
+        = \frac{1}{2\pi} X_c(j\Omega) * S(j\Omega)
+        = \frac{1}{T} X_c(j\Omega) * \sum_{k=-\infty}^\infty \delta(\Omega - k\Omega_s)
+        = \frac{1}{T}  \sum_{k=-\infty}^\infty X_c(j(\Omega - k\Omega_s))
+ \]
+which is $\Omega_s$-periodic.
+
+Direct evaluation of $X_s(j\Omega)$ yields
+\begin{align*}
+    X_s(j\Omega)
+        &= \int_{-\infty}^\infty \sum_{n=-\infty}^\infty x_c(nT)\delta(t-nT) e^{-j\Omega t}\,dt\\
+        &= \sum_{n=-\infty}^\infty x_c(nT)e^{-j\Omega nT}
+\end{align*}
+which resembles the DTFT of $x[n] = x_c(nT)$
+\[
+    X(e^\jw) = \sum_{n=-\infty}^\infty x[n] e^{-\jw n}
+\]
+Letting $\omega = \Omega T$ makes these two equivalent, $X_s(j\Omega) = X(e^{j\Omega T})$. Further applying the periodicity of $X_s$ relative to $X_c$,
+\[
+    X(e^\jw) = \frac{1}{T} \sum_{k=-\infty}^\infty X_c\qty(j\qty(\frac{\omega - 2\pi k}{T}))
+\]
+
+\subsection{Nyquist Condition}
+For bandlimited $x_c(t)$ where $X_c(j\Omega = 0$ for $|\Omega|\ge\Omega_N$, $x_c(t)$ can be uniquely defined by $x[n]=x_c(nT)$ if $\Omega_s = \frac{2\pi}{T} \ge 2\Omega_N$. (We also call $f_n = \frac{\Omega_N}{2\pi}$ the Nyquist rate, $f_s\ge 2 f_N$ is the Nyquist condition.)
+This is not a necessary condition, and for some signals sparse representations can be sufficient to analyze the signal.
+
+\subsection{Time and Frequency Normalization}
+To match times,
+\[ t = nT \implies n = \frac{t}{T} \]
+To match frequencies,
+\[ e^{-j\Omega nT} = e^{-j\omega n} \implies \omega = \Omega T = \frac{\Omega}{f_s} \]
+\[ X(e^\jw) =X_s(\frac{j\omega}{T}) \]
+and the periodicities line up as expected.
 
 \iffalse
 
