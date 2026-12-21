@@ -965,10 +965,142 @@ This windowing turns every spectral line (corresponding with a pure tone in $x[n
 \]
 for $0\le n<L$, $\alpha = \frac{L-1}{2}$
 
+\section{Short-time Fourier analysis}
+Define the short-time (time-dependent) Fourier Transform (STFT) by
+\[
+    X[n,\lambda) = \sum_{m=-\infty}^\infty x[n+m] w[m]e^{-j\lambda m}
+\]
+where $n$ is the starting index of the window, $m$ is a local index within the window, and $\lambda$ is a continuous frequency variable ($2\pi$-periodic).
+
+We note that for a signal of the form $\cos(\Omega(t))$, the instantaneous frequency is $\dv{\Omega}{t}$, which can be tracked by an STFT.
+
+Longer STFT windows have better frequency resolution, but shorter STFT windows give better time resolution.
+
+\subsection{Inverse Time-Dependent Analysis}
+For a fixed $n$, the inverse DTFT gives us
+\[
+    x[n+m]w[m] = \frac{1}{2\pi} \int_{-\pi}^\pi X[n,\lambda)e^{j\lambda m}\,d\lambda
+\]
+and for a chosen $m_0$ where $w[m]\ne0$, we can recover
+\[
+    x[n+m_0] = \frac{1}{2\pi w[m_0]} \int_{-\pi}^\pi X[n,\lambda)e^{j\lambda m_)}\,d\lambda
+\]
+
+\subsection{Filter-Bank Interpretation of the STFT}
+Letting $m'=n+m$, we have
+\[
+    X[n,\lambda) = \sum_{m'=-\infty}^\infty x[m'] w[-(n-m')]e^{-j\lambda (n-m')}
+\]
+which we can interpret as a convolution
+\[
+    X[n,\lambda) = (x*h_\lambda)[n]
+\] where the filter is \[
+    h_\lambda[n] = w[-n]e^{j\lambda n}
+\] with frequency response \[
+    H_\lambda(e^\jw) = W(e^{j(\lambda-\omega)})
+\] so for a fixed $\lambda$, the DTFT of the STFT is
+\[
+    \sum_{n=-\infty}^\infty X[n,\lambda)e^{-\jw n} = X(e^\jw) W(e^{j(\lambda -\w)})
+\]
+a $W$ concentrated near $0$ (LP-like) would select a band near $\omega=\lambda$.
+
+In the case of $w[m]=1$, $X[n,\lambda)=e^{j\lambda n}X(e^{j\lambda})$, $n$ only changes the phase rotation.
+
+We can use $\lambda_k=\frac{2\pi k}{N}$ to model the filter bank aligned with the DFT.
+
+\subsection{N-point DFT from STFT}
+For $w[m]=0$ outside of $0\le m < L$, $N\ge L$ (to prevent aliasing), sampling $\lambda_k=\frac{2\pi k}{N}$ gives
+\[
+    X[n,k] = X[n, \lambda_k) = \sum_{m=0}^{L-1} x[n+m]w[m]W_N^{kn}
+\]
+the DFT of the local window (with 0 padding).
+
+The iDFT gives
+\[
+    \frac{1}{N} \sum_{k=0}^{N-1} X[n,k]W_N^{-kn} = \begin{cases}
+    x[n+m]w[m], & 0\le m < L\\
+    0, & L \le m < N
+    \end{cases}
+\]
+
+\subsection{Time-Sampling of the STFT}
+We let$n=rR$, $r$ being the frame index.
+\[
+    X_r[k] = X[rR, k] = \sum_{m=0}^{L-1}x[rR+m]w[m]W_N^{kn}
+\]
+$L$ is the window length, $N\ge L$ is the length of the DFT, and $R$ is the hop (time-spacing) between frames.
+
+\subsubsection{Fragile Reconstruction by Division}
+An iDFT can recover
+\[
+    x_r[m] = x[rR+m]w[m]
+\]
+for $0\le m<L$. Any sample with at least one nonzero shifted window covering it can be recovered. Even when $R\le L$, window endpoints $w[m]=0$ can require overlapping.
+
+For $R=L=N$, we can inverse transform to get for $0\le m<L$, $w[m]\ne 0$
+\[
+    x[rL+m] = \frac{x_r[m]}{w[m]}
+\]
+a rectangular $w[m]=1$ gives us perfect reconstruction from each frame. Tapered windows will have minor quantization errors, windows with $0$ values will lose the data.
+
+\subsubsection{Overlap-Add Reconstruction}
+Each iDFT frame is $x_r[m] = x[rR+m]w[m]$. We can convert from global time to local time with $m=n
+-rR$. This allows us to take
+\[
+    \hat{x}[n] = \sum_{r=-\infty}^\infty x_r[n-rR]
+    = \sum_{r=-\infty}^\infty x[n]w[n-rR]
+    = x[n]\sum_{r=-\infty}^\infty w[n-rR]
+\]
+and assuming it is a nonzero constant, we can divide out $C = \tilde{w}[n] = \sum_{r=-\infty}^\infty w[n-rR]$:
+\[
+    x[n] = \frac{1}{C} \sum_{r=-\infty}^\infty x_r[n-rR]
+\]
+
+Since $\tilde{w}[n]$ is $R$-periodic, we can take DFS coefficients
+\[
+    \tilde{w}[n] = \frac{1}{R} \sum_{k=0}^{R-1} W(e^{j\frac{2\pi k}{R}}) e^{j\frac{2\pi k}{R}}
+\]
+and when it is constant, all terms besides $W(e^{j0})$ are $0$, $C=\frac{W(1)}{R} = \frac{1}{R}\sum_{m=0}^{M}{w[m]}$
+
+\section{The z-transform and region of convergence}
+We would like to analyze signals that do not converge under the standard DTFT. We define the bilateral z-transform as
+\[
+    X(z) = \sum_{n=-\infty}^\infty x[n]z^{-n}
+\]
+for $z=re^\jw\in\mathbb{C}$. This can be reinterpreted as the DTFT of $x[n]r^{-n}$:
+\[
+    X(re^{\jw}) = \sum_{n=-\infty}^\infty (x[n]r^{-n})e^{-\jw n}
+\]
+where $r$ gives an exponential weighting factor, and $\w$ acts in analogy to the DTFT frequency. $|z|=r$ traverses a circle in the complex plane.
+
+The region of convergence is the set of values $z$ where the z-transform series converges. This would be when the absolute-summability criterion
+\[
+    |X(re^\jw)| \le \sum_{n=-\infty}^{\infty} |x[n]r^{-n}| < \infty
+\]
+is fulfilled (which, unlike the DTFT, is not constrained to $r=1$).
+
+\subsection{z-transform of $u[n]$}
+The unit step is not absolutely summable, but $r>1$ gives a summable series.
+\[
+    \sum_{n=-\infty}^\infty |r^{-n} u[n]| = \sum_{n=0}^\infty r^{-n} = \frac{1}{1-r^{-1}}
+\]
+The region of convergence will be $r=|z|>1$.
+
+\subsubsection{Rational z-transforms}
+We consider the case where
+\[
+    X(z) = \frac{P(z)}{Q(z)}
+\]
+for polynomials $P(z),Q(z)$ (cancelling common factors).
+
+$P(z)=0$ gives the zeroes of the system, $Q(z)=0$ gives the poles of the system.
+
+A right-sided exponential $a^nu[n]$ gives $X(z) = \frac{1}{1-az^{-1}}$, which has a $0$ at $z=0$ and a pole at $z=a$ and ROC $|z|>|a|$. A left-sided exponential $-a^nu[-n-1]$ gives $X(z) = \frac{1}{1-az^{-1}}$ with the same pole/zero, but ROC $|z|<|a|$.
+
+The ROC of the z-transform of the sum of two terms is the intersection of the ROCs of the constituent terms' z-transforms.
+
 \iffalse
 
-\section{Short-time Fourier analysis}
-\section{The z-transform and region of convergence}
 \section{Poles, zeros, and LTI system behavior}
 \section{FIR filter design
 \section{IIR filter design}
