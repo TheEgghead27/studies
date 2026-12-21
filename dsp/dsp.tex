@@ -815,9 +815,12 @@ Since
 \]
 with $\omega_k = \frac{2\pi k}{N}$, we can apply $e^{j\omega_k n} \longleftrightarrow 2\pi \sum_{r=-\infty}^\infty \delta(\omega - \omega_k - 2\pi r)$ and the periodicity of $\tilde{X}[k]$ to write that
 \[
-    \tilde{X}(e^\jw) = \frac{2\pi}{N}\sum_{k=-\infty}^\infty\tilde{X}[k]\delta\qty(\omega-\frac{2\pi k}{N})
+    \tilde{X}(e^\jw) = \frac{2\pi}{N}\sum_{k=0}^{N-1}\sum_{r=-\infty}^\infty\tilde{X}[k]\delta\qty(\omega-\frac{2\pi k}{N} - 2\pi r)
 \]
-
+where $k$ indexes the DFS coefficient, $r$ indexes the spectral copy of the DTFT. Combining the two into one $l=k+rN$ and leveraging the periodicity of the DFS, this can be equivalently represented as
+\[
+\tilde{X}(e^\jw) = \frac{2\pi}{N}\sum_{l=-\infty}^\infty\tilde{X}[l]\delta\qty(\omega-\frac{2\pi l}{N})
+\]
 \subsubsection{The Inverse DTFT of a Periodic Sequence}
 Choosing $0<\epsilon<\frac{2\pi}{N}$ so no delta gets caught at the edge of the integration window,
 \[
@@ -844,9 +847,98 @@ and taking $\w=\frac{2\pi k}{N}$ produces the DFS analysis equation
 \]
 so the DFS coefficients are samples of the DTFT at intervals of $\frac{2\pi}{N}$.
 
-\iffalse
+\subsection{The DFT}
+We remove the periodic extension. For $0\le k < N$ and $0\le n < N$, we have the DFT:
+\[
+    X[k] = \sum_{n=0}^{N-1} x[n]W_N^{kn}
+\]
+\[
+    x[n] = \frac{1}{N}\sum_{k=0}^{N-1} X[k]W_N^{-kn}
+\]
+and outside of that domain, these records are $0$.
+\subsubsection{Linearity}
+We need $N\ge\max(L_1,L_2)$ in order to say that
+\[
+    (ax_1+bx_2)[n]\longleftrightarrow aX_1[k]+bX_2[k]
+\]
+\subsubsection{Parseval's Theorem}
+\[
+    \sum_{n=0}^{N-1}\qty|{x}[n]|^2 = \frac{1}{N}\sum_{k=0}^{N-1}\qty|{X}[k]|^2
+\]
+\subsection{Circular Convolution}
+Take $x_1[n],x_2[n]$ of lengths $L_1,L_2$ respectively.
+
+Considering that $\tilde{x}_i[n] = x_i[((n))_N]$, where $((n))_N = n \mod N$, the DFS multiplication properties tells us that
+\[
+    X_3[k] = X_1[k]X_2[k]
+\]
+corresponds with a sequence (on $0\le n < N$)
+\[
+    x_3[n] = \tilde{x_3}[n]
+    = \sum_{m=0}^{N-1}\tilde{x}_1[m]\tilde{x}_2[n-m]
+    = \sum_{m=0}^{N-1}x_1[m]x_2[((n-m))_N]
+\]
+which we denote $x_3[n] = (x_1 \circledast_N x_2)[n] = (x_2 \circledast_N x_1)[n]$.
+
+\subsubsection{Time Delay}
+Circular convolution with a time offset $\delta[n-n_0]$ ($0<n_0<N$) yields $y[n] = x_2[((n-n_0))_N]$, which is a circular delay instead of a linear delay.
+
+\subsubsection{Equating Circular Convolution and Linear Convolution}
+The last possible index of the linear convolution of the sequences with support on $[0, L_i)$ would be $(L_1-1) + (L_2-1) = L_1+L_2-2$. Thus, taking an $N\ge L_1+L_2-1$ will fit the entire linear convolution into the circular convolution without wraparound issues.
+
+\subsubsection{Duality from the DFS}
+By duality, we can say
+\[
+x_1[n] \circledast_N x_2[n] \longleftrightarrow X_1[k]X_2[k]
+\]
+\[
+    x_1[n]x_2[n] \longleftrightarrow \frac{1}{N}(X_1\circledast_N X_2)[k]
+\]
+
+\subsection{Application of Frequency Sampling to the DFT}
+Since $x_3[n] = x_1[n]*x_2[n] \implies X_3(e^\jw)=X_1(e^\jw)X_2(e^\jw)$, multiplying DFTs gives us the DFT of the convolution. (Assuming $N\ge \max(L_1,L_2))$. The output of the inverse DFT may still be aliased.
+
+\[
+    \tilde{x}_3[n] = \sum_{r=-\infty}^\infty x_3[n-rN] =(x_1\circledast_N x_2)[n]
+\]
+so as long as $N\ge L+P-1$, taking $x_{3p}[n] = \tilde{x}_3[n]$ for $0\le n < N$ will give the linear convolution.
 
 \section{FFTs, windows, and spectral leakage}
+\subsection{The FFT}
+We consider that the $N$-point DFT
+\[
+    X[k] = \sum_{n=0}^{N-1} x[n]W_N^{kn}
+\]
+has $O(N^2)$ complexity, as there are $N$ sums of $N$ products to evaluate all of $X[k]$.
+
+The Cooley-Tukey Fast Fourier Transform (1965\footnote{Gauss experimented with a similar method in 1805.}) observes that, for even $N$
+\[
+    W_N^{2kn} = W_{N/2}^{kn}
+\]
+allowing us to use $(N/2)$-point DFTs to calculate an $N$-point DFT. This is an $O(N \log_2 N)$ algorithm.
+
+Even indices $n=2r$ are mapped to $W_N^{2kr} =W_{N/2}^{kr}$, odd indices $n=2r+1$ are mapped to $W_N^{k(2r+1)} = W_N^k W_{N/2}^{kr}$. This can be modeled as the application of a decimator (skipping every other sample) to the signal (and a copy of the signal shifted by $1$), forming $g[n] = x[2n]$ and $h[n] = x[2n+1]$, then reconstructed by interleaving the processed copies.
+
+The validity of this method is considered by investigating the DTFTs of $x,g,h$.
+
+We use the selector $\frac{1+(-1)^m}{2}$ to select for even $m$
+\[
+    G(e^\jw) = \sum_{n=-\infty}^\infty x[2n]e^{-\jw n}
+    = \frac{1}{2}\sum_{m=-\infty}^\infty x[m] e^{-j\frac{\w}{2} m}
+    + \frac{1}{2}\sum_{m=-\infty}^\infty x[m] e^{-j\qty(\frac{\w}{2} - \pi) m} = \frac{1}{2}\qty[X(e^{\jw/2}) + X(e^{\j (w-2\pi) / 2})]
+\]
+\[
+    H(e^\jw) = \sum_{n=-\infty}^\infty x[2n+1]e^{-\jw n}
+    = \frac{1}{2}\qty[e^{\jw/2}X(e^{\jw/2}) + e^{j(\w-2\pi)/2}X(e^{\j (w-2\pi) / 2})]
+    = \frac{1}{2}\qty[e^{\jw/2}X(e^{\jw/2}) - e^{j\w/2}X(e^{\j (w-2\pi) / 2})]
+\]
+and then when interleaving, we take $g[n/2], h[n/2]$ (corresponding with $G(e^{2\jw}), H(e^{2\jw})$)
+\[
+    X(e^\jw) =G(e^{2\jw}) + e^{-\jw} H(e^{2\jw})
+\]
+
+\iffalse
+
 \section{Short-time Fourier analysis}
 \section{The z-transform and region of convergence}
 \section{Poles, zeros, and LTI system behavior}
