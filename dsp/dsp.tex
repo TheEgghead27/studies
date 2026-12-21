@@ -1079,14 +1079,45 @@ The region of convergence is the set of values $z$ where the z-transform series 
 \]
 is fulfilled (which, unlike the DTFT, is not constrained to $r=1$).
 
-\subsection{z-transform of $u[n]$}
+\subsection{Common z-transforms}
 The unit step is not absolutely summable, but $r>1$ gives a summable series.
 \[
     \sum_{n=-\infty}^\infty |r^{-n} u[n]| = \sum_{n=0}^\infty r^{-n} = \frac{1}{1-r^{-1}}
 \]
 The region of convergence will be $r=|z|>1$.
 
-\subsubsection{Rational z-transforms}
+A right-sided exponential $a^nu[n]$ gives $X(z) = \frac{1}{1-az^{-1}}$, which has a $0$ at $z=0$ and a pole at $z=a$ and ROC $|z|>|a|$.
+
+A left-sided exponential $-a^nu[-n-1]$ gives $X(z) = \frac{1}{1-az^{-1}}$ with the same pole/zero, but ROC $|z|<|a|$.
+
+\subsection{The Inverse z-transform}
+The inverse z-transform is
+\[
+    x[n] = \frac{1}{2\pi j} \oint_{C} X(z)z^{n-1}\,dz
+\]
+$C$ being a contour interval over a counterclockwise, closed contour in the region of convergence enclosing the origin.
+
+\subsection{Properties of the z-transform}
+Carrying the ROCs for each relation,
+\begin{itemize}
+	\item Linearity: $ax_1[n]+bx_2[n]\longleftrightarrow aX_1(z)+bX_2(z)$
+	\item Delay: $x[n-n_0] = z^{-n_0}X(z)$
+	\item Time Reversal: $x[-n]\longleftrightarrow X(z^{-1})$
+	\item Convolution: $x[n]*h[n] \longleftrightarrow X(z)H(z)$
+	\item Multiplication/Differentiation: $nx[n] \longleftrightarrow -z \dv{X(z)}{z}$
+\end{itemize}
+
+\subsubsection{Finite-Length Convolution}
+For $A(q) = \sum_{k}a_kq^k$, $B(q) = \sum_l b_lq^l$,
+\[
+    A(q)B(q) = \sum_n c_nq^n
+\]
+where $c_n = \sum_k a_kb_{n-k} = (a*b)[n]$.
+Finite-length convolution is polynomial multiplication.
+
+
+\section{Poles, zeros, and LTI system behavior}
+\subsection{Rational z-transforms}
 We consider the case where
 \[
     X(z) = \frac{P(z)}{Q(z)}
@@ -1095,13 +1126,141 @@ for polynomials $P(z),Q(z)$ (cancelling common factors).
 
 $P(z)=0$ gives the zeroes of the system, $Q(z)=0$ gives the poles of the system.
 
-A right-sided exponential $a^nu[n]$ gives $X(z) = \frac{1}{1-az^{-1}}$, which has a $0$ at $z=0$ and a pole at $z=a$ and ROC $|z|>|a|$. A left-sided exponential $-a^nu[-n-1]$ gives $X(z) = \frac{1}{1-az^{-1}}$ with the same pole/zero, but ROC $|z|<|a|$.
-
 The ROC of the z-transform of the sum of two terms is the intersection of the ROCs of the constituent terms' z-transforms.
+
+We can factor out to put the zeroes and poles into a standard form
+\[
+    X(z) = \frac{
+    \sum_{k=0}^{M}b_kz^{-k}
+    }{
+    \sum_{k=0}^{N}a_kz^{-k}
+    }
+    = \frac{
+    z^N\sum_{k=0}^{M}b_kz^{M-k}
+    }{
+    z^M\sum_{k=0}^{N}a_kz^{N-k}
+    }
+    = \frac{b_0 \prod_{k=1}^M (1-c_kz^{-1})}{a_0 \prod_{k=1}^N (1-d_kz^{-1})}
+\]
+where $c_k$ gives the nonzero zeroes and $d_k$ gives the nonzero poles.
+
+For $M<N$ and all poles being first order, we can write
+\[
+    X(z) = \sum_{k=1}^N \frac{A_k}{1-d_kz^{-1}}
+\]
+where the zeroes implicitly show up in the numerator.
+
+We use the Heaviside cover-up method to evaluate the coefficients:
+\[
+    (1-d_iz^{-1})X(z) + A_i + \sum_{k\ne i} A_k\frac{1-d_iz^{-1}}{1-d_kz^{-1}}
+\]
+\[
+    A_i = [(1-d_iz^{-1})X(z)]_{z=d_i}
+\]
+and each \[
+    \frac{A_k}{1-d_kz^{-1}} \longleftrightarrow \begin{cases}
+    A_kd_k^nu[n], & |z|>|d_k|\\
+    -A_kd_k^nu[-n-1], & |z|<|d_k|
+    \end{cases}
+\]
+
+For $M\ge N$, we add a polynomial for the $M-N$ numerator terms:
+\[
+    X(z) = \sum_{r=0}^{M-N}B_rz^{-r} + \sum_{k=1}^N \frac{A_k}{1-d_kz^{-1}}
+\]
+where $B_r$ are obtained from polynomial long division of the numerator until the remainder has degree $<N$.
+\[
+    B_rz^{-r} \longleftrightarrow B_r\delta[n-r]
+\]
+
+Each higher order pole of order $s$ can be written
+\[
+    X(z) = \sum_{m=1}^s \frac{C_m}{(1-d_iz^{-1})^m}
+\]
+and by Heaviside, the coefficients are
+\[
+    C_m = \frac{1}{(s-m)!(-d_i)^{s-m}}\qty{\dv[s-m]{w} [(1-d_iw)^sX(w^{-1})] }_{w=d_i^{-1}}
+\]
+
+\subsection{LTI System Behavior}
+The system function of an LTI system is the z-transform of the impulse response
+\[
+    H(z) \equiv \mathcal{Z}\qty{h[n]} = \sum_{n=-\infty}^\infty h[n]z^{-n}
+\]
+for a system at initial rest, $y[n] = x[n]*h[n] \Longleftrightarrow Y(z)=H(z)X(z)$, so $H(z) = \frac{Y(z)}{X(z)}$ when the ratio is defined.
+
+Partial-fraction expansion can be used to break up the convolution of infinite-length sequences into lower-order poles of known forms.
+
+\subsubsection{Solving Difference Equations with the z-transform}
+For $a_0\ne 0$, we write the difference equation
+\[
+    \sum_{k=0}^N a_k y[n-k] = \sum_{k=0}^M b_k x[n-k]
+\]
+Assuming initial rest, this is a causal LTI system. The linearity and time-shift properties allow us to write
+\[
+    Y(z)\sum_{k=0}^N a_k z^{-k} = X(z)\sum_{k=0}^M b_k z^{-k}
+\]
+\[
+    H(z) = \frac{Y(z)}{X(z)} = \frac{
+    \sum_{k=0}^M
+    b_k z^{-k}
+    }{\sum_{k=0}^Na_k z^{-k}}
+\]
+This is analogous to the employment of the Laplace Transform in differential equations.
+
+This process can also be reversed.
+
+\subsubsection{Relation of the ROC to System Behavior}
+The ROC is necessary and used to determine causality/BIBO stability.
+
+A causal $h[n]=0$ for $n=0$ shows up as an external ROC including $z=\infty$.
+
+A BIBO stable system includes $r=1$ (corresponding with the DTFT).
+
+A causal and stable system will have all poles strictly inside $|z| = 1$.
+
+\subsubsection{Frequency Response for Rational System Functions}
+The DTFT can be obtained from
+\[
+    H(e^\jw) = H(z)|_{z=e^\jw}
+\]
+The rational pole-zero representation allows for easy gain calculations when we use log scale:
+\[
+    G(\omega) = 20\log_{10}|H(e^\jw)| = 20\log_{10}\qty|\frac{b_0}{a_0}| + \sum_{k=1}^M 20 \log_{10}\qty|1-c_ke^{-\jw}| + \sum_{k=1}^N 20 \log_{10}\qty|1-d_ke^{-\jw}|
+\]
+
+The phase can also be calculated linearly from
+\[
+    \arg{H(e^\jw)} = \arg\qty(\frac{b_0}{a_0})
+        + \sum_{k=1}^M \arg(1 - c_k e^-\jw)
+        - \sum_{k=1}^N \arg(1 - d_k e^-\jw)
+\]
+
+For a first-order system with $0<r<1$, the pole at $z=0$ and a zero at $re^{j\theta}$
+\[
+    H(z)  = 1 - re^{j\theta}z^{-1}
+\]
+we can interpret $e^\jw$ and $H(z)$ as two vectors on the complex plane $v_1,v_2$. The difference between those vectors $v_3=v_1-v_2$ tells us the gain because
+\[
+    H(e^\jw) = \frac{z-re^{j\theta}}{z} = \frac{v_1-v_2}{v_1}
+\]
+\[
+    |H(e^\jw)| = \frac{|v_3|}{|v_1|} = |v_3|
+\]
+so the minimal gain is at $\theta = \omega$ and the maximum is $\pi$ away.
+
+For a second-order system with poles at $re^{\pm \theta}$, zeroes at $0$.
+\[
+    H(z) = \frac{z^2}{(z-re^{j\theta})(z-re^{-j\theta})}
+\]
+letting $v_3 = e^\jw$ and $v_1,v_2$ be the difference vectors, we can do similar analysis to find that
+\[
+    |H(e^\jw)| = \frac{|v_3|^2}{|v_1||v_2|} = \frac{1}{|v_1||v_2|}
+\]
+so near $\w=\theta$, there is high gain.
 
 \iffalse
 
-\section{Poles, zeros, and LTI system behavior}
 \section{FIR filter design
 \section{IIR filter design}
 \section{DSP design workflow and synthesis}
