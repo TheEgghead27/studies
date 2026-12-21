@@ -925,7 +925,7 @@ We use the selector $\frac{1+(-1)^m}{2}$ to select for even $m$
 \[
     G(e^\jw) = \sum_{n=-\infty}^\infty x[2n]e^{-\jw n}
     = \frac{1}{2}\sum_{m=-\infty}^\infty x[m] e^{-j\frac{\w}{2} m}
-    + \frac{1}{2}\sum_{m=-\infty}^\infty x[m] e^{-j\qty(\frac{\w}{2} - \pi) m} = \frac{1}{2}\qty[X(e^{\jw/2}) + X(e^{\j (w-2\pi) / 2})]
+    + \frac{1}{2}\sum_{m=-\infty}^\infty x[m] e^{-j\qty(\frac{\w}{2} - \pi) m} = \frac{1}{2}\qty[X(e^{\jw/2}) + X(e^{j (w-2\pi) / 2})]
 \]
 \[
     H(e^\jw) = \sum_{n=-\infty}^\infty x[2n+1]e^{-\jw n}
@@ -936,6 +936,34 @@ and then when interleaving, we take $g[n/2], h[n/2]$ (corresponding with $G(e^{2
 \[
     X(e^\jw) =G(e^{2\jw}) + e^{-\jw} H(e^{2\jw})
 \]
+
+\subsection{Finite-Length Fourier Analysis}
+A basic FT takes the whole signal, which has unlimited frequency resolution but limited time resolution and is unstable with regard to phase shifts.
+
+We use a low-pass filter to limit the bandwidth prevent aliasing. We get $x[n]$ from $x_c(t)$, then multiply with a window to get $v[n]=w[n]x[n]$ and take the DFT.
+
+\[
+    X(e^\jw) = \frac{1}{T}\sum_{r=-\infty}^\infty X_c\qty(j\frac{\w-2\pi r}{T})
+\]
+\[
+    V(e^\jw) = \frac{1}{2\pi}\int_{-\pi}^\pi X(e^{j\theta}) W(e^{j(\w-\theta)})\,d\theta
+\]
+\[
+    V[k] = V(e^{j2\pi k / N})
+\]
+with $f_k= \frac{kf_s}{N}$.
+
+This windowing turns every spectral line (corresponding with a pure tone in $x[n]$) into a shifted copy of $|W(e^\jw)|$. The main lobe is the central peak, with the other peaks being sidelobes. Resolution (distinguishing 2 nearby peaks) is influenced by the width of the main lobe. The leakage describes the sidelobe amplitude relative to the main lobe. Improving resolution usually comes at the cost of more leakage (these are related but distinct effects). For instance, the Kaiser window has $L$ to narrow the main lobe, $\beta$ to reduce the main lobe size:
+
+\[
+    w_k[n] = \frac{
+        I_0 \qty(
+            \beta\sqrt{
+                1-\qty(
+                    \frac{n-\alpha}{\alpha}
+                )^2})}{I_0 \beta}
+\]
+for $0\le n<L$, $\alpha = \frac{L-1}{2}$
 
 \iffalse
 
