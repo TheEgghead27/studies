@@ -1,14 +1,15 @@
 \documentclass{article}
 \usepackage{graphicx} % Required for inserting images
+\usepackage[letterpaper, total={7in,9.5in}]{geometry}
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{physics}
-\usepackage{hyperref}
+\usepackage[hidelinks]{hyperref}
 \usepackage{mathtools}
 
 \title{ELEN4810 -- Digital Signal Processing}
 \author{David Chen}
-\date{September 2026}
+\date{Fall 2026}
 
 \newcommand{\jw}{{j\omega}}
 \newcommand{\w}{\omega}
@@ -493,9 +494,9 @@ and then taking the complex conjugate of the frequency response,
 so the frequency response at opposite frequencies are complex conjugates.
 
 
-\subsubsection{Example: Ideal Delay}
-$y[n] = x[n-n_d]$ has \[
-    H(e^{j\omega}) = e^{j\omega n_d}
+\subsubsection{Example: Ideal Delay/Time Shift}
+$y[n] = \delta[n-n_d]$ has \[
+    H(e^{j\omega}) = e^{-j\omega n_d}
 \] so the magnitude is always $1$ and the phase shift is linear.
 
 \subsection{Frequency-Selective Filters}
@@ -510,9 +511,9 @@ For instance, the \textit{ideal} lowpass filter (which ``smooths out'' signals) 
     \end{cases}
 \]
 where we define this system from $[-\pi,\pi]$ since the frequency response is $2\pi$-periodic.
-The highpass, bandpass, and bandstop systems can be defined analogously.
+The highpass (HP), bandpass (BP), and bandstop (BS) systems can be defined analogously.
 
-Computing the iDTFT for the LP filter, we get
+Computing the iDTFT for the lowpass (LP) filter, we get
 \[
     x[n] = \frac{1}{2\pi} \int_{-\w_0}^{\w_0} e^{\jw n}\, d\omega= \frac{\sin(\w_cn)}{\pi n}
 \]
@@ -647,19 +648,726 @@ If $y[n] = x[n]w[n]$, then, assuming we can change the order of integration and 
 \end{align*}
 which corresponds with a CT convolution between the DTFTs.
 
-\section{Sampling, reconstruction, and rate conversion}
+These theorems can be applied to help solve for inverse-DTFT problems by setting $x[n] = \delta[n]$, $X(e^\jw)=1$.
 
-\iffalse
+\section{Sampling, reconstruction, and rate conversion}
+We sample a CT signal to produce a DT signal.
+We sample periodically at time intervals $T$ for $-\infty<n<\infty$.
+\[
+    x[n] = x_c(nT)
+\]
+This can be mathematically modeled as the modulation of the CT signal with a $T$-periodic series of deltas $s(t)$.
+\[
+    s(t) = \sum_{n=-\infty}^\infty \delta(t-nT)
+\]
+\[
+    x_s(t) = x_c(t)\cdot s(t) = \sum_{n=-\infty}^\infty x_c(t)\delta(t-nT) = \sum_{-\infty}^\infty x_c(nT)\delta(t-nT)
+\]
+with an additional conversion step mapping $x[n]= x_c(nT)$.
+
+$s(t)$ will have frequency harmonics of integer multiples of
+\[
+    \Omega_s = \frac{2\pi}{T} = 2\pi f_s
+\]
+
+\subsection{Fourier Representation of Sampling}
+We would like to use the property that $x_c(t)s(t) \longleftrightarrow X_c(e^\jw) * S(e^\jw)$. Since $s(t)$ is periodic, we can use the Fourier Series.
+\[
+    s(t) = \sum_{n=-\infty}^\infty \delta(t-nT) = \sum_{k=-\infty}^\infty c_k
+ e^{jk\Omega_s t}
+ \]
+ \[
+    c_k
+        = \frac{1}{T} \int_{-\frac\pi2}^{\frac\pi2} s(t)e^{-jk\Omega_s t}\,dt
+        = \frac{1}{T} \int_{-\frac\pi2}^{\frac\pi2} \delta(t)e^{-jk\Omega_s t}\,dt
+        = \frac{1}{T}
+\]
+so
+\[
+    s(t) = \frac{1}{T} \sum_{k=-\infty}^\infty e^{jk\Omega_a t}
+ \]
+ \[
+    S(j\Omega) = \frac{2\pi}{T} \sum_{k=-\infty}^\infty \delta(\Omega - k\Omega_s)
+ \]
+ and the spectrum of $x_s(t)$ becomes
+ \[
+    X_s(j\Omega)
+        = \frac{1}{2\pi} X_c(j\Omega) * S(j\Omega)
+        = \frac{1}{T} X_c(j\Omega) * \sum_{k=-\infty}^\infty \delta(\Omega - k\Omega_s)
+        = \frac{1}{T}  \sum_{k=-\infty}^\infty X_c(j(\Omega - k\Omega_s))
+ \]
+which is $\Omega_s$-periodic.
+
+Direct evaluation of $X_s(j\Omega)$ yields
+\begin{align*}
+    X_s(j\Omega)
+        &= \int_{-\infty}^\infty \sum_{n=-\infty}^\infty x_c(nT)\delta(t-nT) e^{-j\Omega t}\,dt\\
+        &= \sum_{n=-\infty}^\infty x_c(nT)e^{-j\Omega nT}
+\end{align*}
+which resembles the DTFT of $x[n] = x_c(nT)$
+\[
+    X(e^\jw) = \sum_{n=-\infty}^\infty x[n] e^{-\jw n}
+\]
+Letting $\omega = \Omega T$ makes these two equivalent, $X_s(j\Omega) = X(e^{j\Omega T})$. Further applying the periodicity of $X_s$ relative to $X_c$,
+\[
+    X(e^\jw) = \frac{1}{T} \sum_{k=-\infty}^\infty X_c\qty(j\qty(\frac{\omega - 2\pi k}{T}))
+\]
+
+\subsection{Nyquist Condition}
+For bandlimited $x_c(t)$ where $X_c(j\Omega = 0$ for $|\Omega|\ge\Omega_N$, $x_c(t)$ can be uniquely defined by $x[n]=x_c(nT)$ if $\Omega_s = \frac{2\pi}{T} \ge 2\Omega_N$. (We also call $f_n = \frac{\Omega_N}{2\pi}$ the Nyquist rate, $f_s\ge 2 f_N$ is the Nyquist condition.)
+This is not a necessary condition, and for some signals sparse representations can be sufficient to analyze the signal.
+
+\subsection{Time and Frequency Normalization}
+To match times,
+\[ t = nT \implies n = \frac{t}{T} \]
+To match frequencies,
+\[ e^{-j\Omega nT} = e^{-j\omega n} \implies \omega = \Omega T = \frac{\Omega}{f_s} \]
+\[ X(e^\jw) =X_s(\frac{j\omega}{T}) \]
+and the periodicities line up as expected.
 
 \section{The DFT and circular convolution}
-\section{FFTs, windows, and spectral leakage}
-\section{Short-time Fourier analysis}
-\section{The z-transform and region of convergence}
-\section{Poles, zeros, and LTI system behavior}
-\section{FIR filter design
-\section{IIR filter design}
-\section{DSP design workflow and synthesis}
+The Discrete Fourier Transform is an alternative representation of finite-duration sequences. Consider $x[n]$ of finite length (nonzero only on $0\le n < N$). Construct the periodic extension $\tilde{x}[n+rN] = x[n]$. Taking the Discrete Fourier Series (DFS) $\tilde{X}[k]$ of this sequence yields the DFT $X[k]$.
 
-\fi
+We define $W_N^{-kn} = e^{j\qty(\frac{2\pi}{N}) kn}$ as a convenient shorthand for exponential terms.
+The DFS formula
+\[
+    \tilde{X}[n]
+        = \sum_{n=0}^{N-1} \tilde{x}[n] W_N^{kn}
+        = \sum_{n=0}^{N-1} \tilde{x}[n] e^{-j\qty(\frac{2\pi}{N})kn}
+\]
+\[
+    \tilde{x}[n]
+        = \frac{1}{N} \sum_{n=0}^{N-1} \tilde{X}[k] W_N^{-kn}
+    = \frac{1}{N} \sum_{k=0}^{N-1} \tilde{X}[k]e^{j\qty(\frac{2\pi}{N}) kn}
+\]
+\subsection{Derivations}
+The harmonically related exponentials $e_k[n] = e^{j\qty(\frac{2\pi}{N})kn}$, have the property that $e_{k+N} = e_k$. Further, they are normal:
+
+\[
+    \sum_{n=0}^{N-1} e^{j\frac{2\pi}{N}k_1 n}e^{j\frac{2\pi}{N}k_2 n} = \sum_{n=0}^{N-1} e^{j\frac{2\pi}{N}(k_1-k_2) n}
+\]
+which is $0$ for $k_1\ne k_2$ and $N$ for $k_1=k_2$ (assuming $k \equiv r \mod N$). A normalization factor of $\frac{1}{\sqrt{N}}$ can make this basis orthonormal.
+Thus, only $N$ distinct bases are possible and $N$ values of $\tilde{x}[k]$ are sufficient to specify the entire sequence.
+
+If we take the DFT synthesis formula for given, using the orthonormal basis to sample coefficients from the synthesis formula yields the formula for $\tilde{X}[r]$ from $\tilde{x}[n]$, proving the DFT formula.
+
+\subsection{Properties of the DFS}
+\subsubsection{Periodic Convolution}
+The periodic convolution of two $N$-periodic sequences (over a single period\footnote{In general, the convolution of two periodic sequences would likely diverge.}) is
+\[
+    \tilde{x}_3[n] = \sum_{m=0}^{N-1} \tilde{x}_1[m]\tilde{x}_2[n-m]
+\]
+and the DFS is
+\[
+    \tilde{X}_3[k]
+    = \sum_{m=0}^{N-1} \sum_{n=0}^{N-1} \tilde{x}_1[m]\tilde{x}_2[n-m] W_N^{kn}
+    = \sum_{m=0}^{N-1} \tilde{x}_1[m]W_N^{km}\tilde{X}_2[k] = \tilde{X}_1[k]\tilde{X}_2[k]
+\]
+By duality,
+\[
+\tilde{x}_1[n]
+\tilde{x}_2[n]
+=
+\frac{1}{N} \sum_{n=0}^{N-1} \tilde{X}_1[l] \tilde{X}_2[k-l]
+\]
+\subsubsection{Linearity}
+For sequences of common period length $N$,
+\[a\tilde{x_1}[n] + b\tilde{x_2}[n] \longleftrightarrow a\tilde{X_1}[k] + a\tilde{X_2}[k]\]
+\subsubsection{Time Shift} \label{dfs:ts}
+For $\tilde{y}[n] = \tilde{x}[n-m]$, letting $r=n-m$ helps us see that time shifts are modulations in frequency
+\[\tilde{Y}[k] = W_N^{km}\tilde{X}[k]\]
+\subsubsection{Duality}
+Considering $N\tilde{x}[-n]$, we see duality as
+\[
+    N\tilde{x}[-n] = \sum_{k=0}^{N-1}\tilde{X}[k]W_N^{kn}
+\]
+which, interchanging the labels $n$ and $k$
+\[
+    N\tilde{x}[-k] = \sum_{n=0}^{N-1}\tilde{X}[n]W_N^{kn}
+\]
+which is the DFS of $\tilde{X}[n]$, in short \[
+    \tilde{X}[n]\longleftrightarrow N\tilde{x}[-k]
+\]
+
+\subsubsection{Modulation}
+This is dual to \ref{dfs:ts}.
+\[
+    W_N^{-ln}\tilde{x}[n] \longleftrightarrow \tilde{X}[k-l]
+\]
+\subsubsection{Conjugation}
+\[
+    \overline{\tilde{x}[n]} \longleftrightarrow \overline{\tilde{X}[-k]}
+\]
+\subsubsection{Time Reversal}
+\[
+    \tilde{x}[-n] \longleftrightarrow \tilde{X}[-k]
+\]
+\subsubsection{Parseval's Theorem}
+\[
+    \sum_{n=0}^{N-1}\qty|\tilde{x}[n]|^2 = \frac{1}{N}\sum_{k=0}^{N-1}\qty|\tilde{X}[k]|^2
+\]
+
+\subsection{DFS samples the DTFT}
+\subsubsection{The DTFT of a Periodic Sequence}
+Since
+\[
+    \tilde{x}[n] = \frac{1}{N} \sum_{k=0}^{N-1} \tilde{X}[k] e^{j\omega_k n}
+\]
+with $\omega_k = \frac{2\pi k}{N}$, we can apply $e^{j\omega_k n} \longleftrightarrow 2\pi \sum_{r=-\infty}^\infty \delta(\omega - \omega_k - 2\pi r)$ and the periodicity of $\tilde{X}[k]$ to write that
+\[
+    \tilde{X}(e^\jw) = \frac{2\pi}{N}\sum_{k=0}^{N-1}\sum_{r=-\infty}^\infty\tilde{X}[k]\delta\qty(\omega-\frac{2\pi k}{N} - 2\pi r)
+\]
+where $k$ indexes the DFS coefficient, $r$ indexes the spectral copy of the DTFT. Combining the two into one $l=k+rN$ and leveraging the periodicity of the DFS, this can be equivalently represented as
+\[
+\tilde{X}(e^\jw) = \frac{2\pi}{N}\sum_{l=-\infty}^\infty\tilde{X}[l]\delta\qty(\omega-\frac{2\pi l}{N})
+\]
+\subsubsection{The Inverse DTFT of a Periodic Sequence}
+Choosing $0<\epsilon<\frac{2\pi}{N}$ so no delta gets caught at the edge of the integration window,
+\[
+\frac{1}{2\pi}\int_{-\epsilon}^{2\pi-\epsilon}\tilde{X}(e^\jw)e^{\jw n}\,d\w
+= \frac{1}{N}\sum_{k=-\infty}^\infty \tilde{X}[k]\int_{-\epsilon}^{2\pi-\epsilon}\delta\qty(\omega - \frac{2\pi k}{N})e^{\jw n}\,d\w
+= \frac{1}{N}\sum_{k=-\infty}^\infty \tilde{X}[k] e^{j \frac{2\pi k}{N} n} = \tilde{x}[n]
+\]
+
+\subsubsection{Repeating a Finite-Length Sequence}
+For a finite record $x[n]=0$ for $0\le n<N-1$, convolving it with an $N$ periodic impulse train $\tilde{p}[n] = \sum_{r=-\infty}^\infty \delta[n-rN]$ produces a periodic $\tilde{x}[n]$ with non-overlapping copies
+\[
+    \tilde{x}[n] =x[n]*\tilde{p}[n] \sum_{r=-\infty}^\infty x[n-rN]
+\]
+The DTFT of the original $x[n]$ (one period) is
+\[
+    X(e^\jw) = \sum_{n=0}^{N-1} x[n]e^{-\jw n}
+     = \sum_{n=0}^{N-1} \tilde{x}[n]e^{-\jw n}
+\]
+and taking $\w=\frac{2\pi k}{N}$ produces the DFS analysis equation
+\[
+    X(e^{j\frac{2\pi}{N} k})
+    = \sum_{n=0}^{N-1} \tilde{x}[n]e^{-j\frac{2\pi}{N} nk}
+    = \sum_{n=0}^{N-1} \tilde{x}[n]W_N^{kn} =\tilde{X}[k]
+\]
+so the DFS coefficients are samples of the DTFT at intervals of $\frac{2\pi}{N}$.
+
+\subsection{The DFT}
+We remove the periodic extension. For $0\le k < N$ and $0\le n < N$, we have the DFT:
+\[
+    X[k] = \sum_{n=0}^{N-1} x[n]W_N^{kn}
+\]
+\[
+    x[n] = \frac{1}{N}\sum_{k=0}^{N-1} X[k]W_N^{-kn}
+\]
+and outside of that domain, these records are $0$.
+\subsubsection{Linearity}
+We need $N\ge\max(L_1,L_2)$ in order to say that
+\[
+    (ax_1+bx_2)[n]\longleftrightarrow aX_1[k]+bX_2[k]
+\]
+\subsubsection{Parseval's Theorem}
+\[
+    \sum_{n=0}^{N-1}\qty|{x}[n]|^2 = \frac{1}{N}\sum_{k=0}^{N-1}\qty|{X}[k]|^2
+\]
+\subsection{Circular Convolution}
+Take $x_1[n],x_2[n]$ of lengths $L_1,L_2$ respectively.
+
+Considering that $\tilde{x}_i[n] = x_i[((n))_N]$, where $((n))_N = n \mod N$, the DFS multiplication properties tells us that
+\[
+    X_3[k] = X_1[k]X_2[k]
+\]
+corresponds with a sequence (on $0\le n < N$)
+\[
+    x_3[n] = \tilde{x_3}[n]
+    = \sum_{m=0}^{N-1}\tilde{x}_1[m]\tilde{x}_2[n-m]
+    = \sum_{m=0}^{N-1}x_1[m]x_2[((n-m))_N]
+\]
+which we denote $x_3[n] = (x_1 \circledast_N x_2)[n] = (x_2 \circledast_N x_1)[n]$.
+
+\subsubsection{Time Delay}
+Circular convolution with a time offset $\delta[n-n_0]$ ($0<n_0<N$) yields $y[n] = x_2[((n-n_0))_N]$, which is a circular delay instead of a linear delay.
+
+\subsubsection{Equating Circular Convolution and Linear Convolution}
+The last possible index of the linear convolution of the sequences with support on $[0, L_i)$ would be $(L_1-1) + (L_2-1) = L_1+L_2-2$. Thus, taking an $N\ge L_1+L_2-1$ will fit the entire linear convolution into the circular convolution without wraparound issues.
+
+\subsubsection{Duality from the DFS}
+By duality, we can say
+\[
+x_1[n] \circledast_N x_2[n] \longleftrightarrow X_1[k]X_2[k]
+\]
+\[
+    x_1[n]x_2[n] \longleftrightarrow \frac{1}{N}(X_1\circledast_N X_2)[k]
+\]
+
+\subsection{Application of Frequency Sampling to the DFT}
+Since $x_3[n] = x_1[n]*x_2[n] \implies X_3(e^\jw)=X_1(e^\jw)X_2(e^\jw)$, multiplying DFTs gives us the DFT of the convolution. (Assuming $N\ge \max(L_1,L_2))$. The output of the inverse DFT may still be aliased.
+
+\[
+    \tilde{x}_3[n] = \sum_{r=-\infty}^\infty x_3[n-rN] =(x_1\circledast_N x_2)[n]
+\]
+so as long as $N\ge L+P-1$, taking $x_{3p}[n] = \tilde{x}_3[n]$ for $0\le n < N$ will give the linear convolution.
+
+\section{FFTs, windows, and spectral leakage}
+\subsection{The FFT}
+We consider that the $N$-point DFT
+\[
+    X[k] = \sum_{n=0}^{N-1} x[n]W_N^{kn}
+\]
+has $O(N^2)$ complexity, as there are $N$ sums of $N$ products to evaluate all of $X[k]$.
+
+The Cooley-Tukey Fast Fourier Transform (1965\footnote{Gauss experimented with a similar method in 1805.}) observes that, for even $N$
+\[
+    W_N^{2kn} = W_{N/2}^{kn}
+\]
+allowing us to use $(N/2)$-point DFTs to calculate an $N$-point DFT. This is an $O(N \log_2 N)$ algorithm.
+
+Even indices $n=2r$ are mapped to $W_N^{2kr} =W_{N/2}^{kr}$, odd indices $n=2r+1$ are mapped to $W_N^{k(2r+1)} = W_N^k W_{N/2}^{kr}$. This can be modeled as the application of a decimator (skipping every other sample) to the signal (and a copy of the signal shifted by $1$), forming $g[n] = x[2n]$ and $h[n] = x[2n+1]$, then reconstructed by interleaving the processed copies.
+
+The validity of this method is considered by investigating the DTFTs of $x,g,h$.
+
+We use the selector $\frac{1+(-1)^m}{2}$ to select for even $m$
+\[
+    G(e^\jw) = \sum_{n=-\infty}^\infty x[2n]e^{-\jw n}
+    = \frac{1}{2}\sum_{m=-\infty}^\infty x[m] e^{-j\frac{\w}{2} m}
+    + \frac{1}{2}\sum_{m=-\infty}^\infty x[m] e^{-j\qty(\frac{\w}{2} - \pi) m} = \frac{1}{2}\qty[X(e^{\jw/2}) + X(e^{j (w-2\pi) / 2})]
+\]
+\[
+    H(e^\jw) = \sum_{n=-\infty}^\infty x[2n+1]e^{-\jw n}
+    = \frac{1}{2}\qty[e^{\jw/2}X(e^{\jw/2}) + e^{j(\w-2\pi)/2}X(e^{\j (w-2\pi) / 2})]
+    = \frac{1}{2}\qty[e^{\jw/2}X(e^{\jw/2}) - e^{j\w/2}X(e^{\j (w-2\pi) / 2})]
+\]
+and then when interleaving, we take $g[n/2], h[n/2]$ (corresponding with $G(e^{2\jw}), H(e^{2\jw})$)
+\[
+    X(e^\jw) =G(e^{2\jw}) + e^{-\jw} H(e^{2\jw})
+\]
+
+\subsection{Finite-Length Fourier Analysis}
+A basic FT takes the whole signal, which has unlimited frequency resolution but limited time resolution and is unstable with regard to phase shifts.
+
+We use a low-pass filter to limit the bandwidth prevent aliasing. We get $x[n]$ from $x_c(t)$, then multiply with a window to get $v[n]=w[n]x[n]$ and take the DFT.
+
+\[
+    X(e^\jw) = \frac{1}{T}\sum_{r=-\infty}^\infty X_c\qty(j\frac{\w-2\pi r}{T})
+\]
+\[
+    V(e^\jw) = \frac{1}{2\pi}\int_{-\pi}^\pi X(e^{j\theta}) W(e^{j(\w-\theta)})\,d\theta
+\]
+\[
+    V[k] = V(e^{j2\pi k / N})
+\]
+with $f_k= \frac{kf_s}{N}$.
+
+This windowing turns every spectral line (corresponding with a pure tone in $x[n]$) into a shifted copy of $|W(e^\jw)|$. The main lobe is the central peak, with the other peaks being sidelobes. Resolution (distinguishing 2 nearby peaks) is influenced by the width of the main lobe. The leakage describes the sidelobe amplitude relative to the main lobe. Improving resolution usually comes at the cost of more leakage (these are related but distinct effects). For instance, the Kaiser window has $L$ to narrow the main lobe, $\beta$ to reduce the main lobe size:
+
+\[
+    w_k[n] = \frac{
+        I_0 \qty(
+            \beta\sqrt{
+                1-\qty(
+                    \frac{n-\alpha}{\alpha}
+                )^2})}{I_0 \beta}
+\]
+for $0\le n<L$, $\alpha = \frac{L-1}{2}$
+
+\section{Short-time Fourier analysis}
+Define the short-time (time-dependent) Fourier Transform (STFT) by
+\[
+    X[n,\lambda) = \sum_{m=-\infty}^\infty x[n+m] w[m]e^{-j\lambda m}
+\]
+where $n$ is the starting index of the window, $m$ is a local index within the window, and $\lambda$ is a continuous frequency variable ($2\pi$-periodic).
+
+We note that for a signal of the form $\cos(\Omega(t))$, the instantaneous frequency is $\dv{\Omega}{t}$, which can be tracked by an STFT.
+
+Longer STFT windows have better frequency resolution, but shorter STFT windows give better time resolution.
+
+\subsection{Inverse Time-Dependent Analysis}
+For a fixed $n$, the inverse DTFT gives us
+\[
+    x[n+m]w[m] = \frac{1}{2\pi} \int_{-\pi}^\pi X[n,\lambda)e^{j\lambda m}\,d\lambda
+\]
+and for a chosen $m_0$ where $w[m]\ne0$, we can recover
+\[
+    x[n+m_0] = \frac{1}{2\pi w[m_0]} \int_{-\pi}^\pi X[n,\lambda)e^{j\lambda m_)}\,d\lambda
+\]
+
+\subsection{Filter-Bank Interpretation of the STFT}
+Letting $m'=n+m$, we have
+\[
+    X[n,\lambda) = \sum_{m'=-\infty}^\infty x[m'] w[-(n-m')]e^{-j\lambda (n-m')}
+\]
+which we can interpret as a convolution
+\[
+    X[n,\lambda) = (x*h_\lambda)[n]
+\] where the filter is \[
+    h_\lambda[n] = w[-n]e^{j\lambda n}
+\] with frequency response \[
+    H_\lambda(e^\jw) = W(e^{j(\lambda-\omega)})
+\] so for a fixed $\lambda$, the DTFT of the STFT is
+\[
+    \sum_{n=-\infty}^\infty X[n,\lambda)e^{-\jw n} = X(e^\jw) W(e^{j(\lambda -\w)})
+\]
+a $W$ concentrated near $0$ (LP-like) would select a band near $\omega=\lambda$.
+
+In the case of $w[m]=1$, $X[n,\lambda)=e^{j\lambda n}X(e^{j\lambda})$, $n$ only changes the phase rotation.
+
+We can use $\lambda_k=\frac{2\pi k}{N}$ to model the filter bank aligned with the DFT.
+
+\subsection{N-point DFT from STFT}
+For $w[m]=0$ outside of $0\le m < L$, $N\ge L$ (to prevent aliasing), sampling $\lambda_k=\frac{2\pi k}{N}$ gives
+\[
+    X[n,k] = X[n, \lambda_k) = \sum_{m=0}^{L-1} x[n+m]w[m]W_N^{kn}
+\]
+the DFT of the local window (with 0 padding).
+
+The iDFT gives
+\[
+    \frac{1}{N} \sum_{k=0}^{N-1} X[n,k]W_N^{-kn} = \begin{cases}
+    x[n+m]w[m], & 0\le m < L\\
+    0, & L \le m < N
+    \end{cases}
+\]
+
+\subsection{Time-Sampling of the STFT}
+We let$n=rR$, $r$ being the frame index.
+\[
+    X_r[k] = X[rR, k] = \sum_{m=0}^{L-1}x[rR+m]w[m]W_N^{kn}
+\]
+$L$ is the window length, $N\ge L$ is the length of the DFT, and $R$ is the hop (time-spacing) between frames.
+
+\subsubsection{Fragile Reconstruction by Division}
+An iDFT can recover
+\[
+    x_r[m] = x[rR+m]w[m]
+\]
+for $0\le m<L$. Any sample with at least one nonzero shifted window covering it can be recovered. Even when $R\le L$, window endpoints $w[m]=0$ can require overlapping.
+
+For $R=L=N$, we can inverse transform to get for $0\le m<L$, $w[m]\ne 0$
+\[
+    x[rL+m] = \frac{x_r[m]}{w[m]}
+\]
+a rectangular $w[m]=1$ gives us perfect reconstruction from each frame. Tapered windows will have minor quantization errors, windows with $0$ values will lose the data.
+
+\subsubsection{Overlap-Add Reconstruction}
+Each iDFT frame is $x_r[m] = x[rR+m]w[m]$. We can convert from global time to local time with $m=n
+-rR$. This allows us to take
+\[
+    \hat{x}[n] = \sum_{r=-\infty}^\infty x_r[n-rR]
+    = \sum_{r=-\infty}^\infty x[n]w[n-rR]
+    = x[n]\sum_{r=-\infty}^\infty w[n-rR]
+\]
+and assuming it is a nonzero constant, we can divide out $C = \tilde{w}[n] = \sum_{r=-\infty}^\infty w[n-rR]$:
+\[
+    x[n] = \frac{1}{C} \sum_{r=-\infty}^\infty x_r[n-rR]
+\]
+
+Since $\tilde{w}[n]$ is $R$-periodic, we can take DFS coefficients
+\[
+    \tilde{w}[n] = \frac{1}{R} \sum_{k=0}^{R-1} W(e^{j\frac{2\pi k}{R}}) e^{j\frac{2\pi k}{R}}
+\]
+and when it is constant, all terms besides $W(e^{j0})$ are $0$, $C=\frac{W(1)}{R} = \frac{1}{R}\sum_{m=0}^{M}{w[m]}$
+
+\section{The z-transform and region of convergence}
+We would like to analyze signals that do not converge under the standard DTFT. We define the bilateral z-transform as
+\[
+    X(z) = \sum_{n=-\infty}^\infty x[n]z^{-n}
+\]
+for $z=re^\jw\in\mathbb{C}$. This can be reinterpreted as the DTFT of $x[n]r^{-n}$:
+\[
+    X(re^{\jw}) = \sum_{n=-\infty}^\infty (x[n]r^{-n})e^{-\jw n}
+\]
+where $r$ gives an exponential weighting factor, and $\w$ acts in analogy to the DTFT frequency. $|z|=r$ traverses a circle in the complex plane.
+
+The region of convergence is the set of values $z$ where the z-transform series converges. This would be when the absolute-summability criterion
+\[
+    |X(re^\jw)| \le \sum_{n=-\infty}^{\infty} |x[n]r^{-n}| < \infty
+\]
+is fulfilled (which, unlike the DTFT, is not constrained to $r=1$).
+
+\subsection{Common z-transforms}
+The unit step is not absolutely summable, but $r>1$ gives a summable series.
+\[
+    \sum_{n=-\infty}^\infty |r^{-n} u[n]| = \sum_{n=0}^\infty r^{-n} = \frac{1}{1-r^{-1}}
+\]
+The region of convergence will be $r=|z|>1$.
+
+A right-sided exponential $a^nu[n]$ gives $X(z) = \frac{1}{1-az^{-1}}$, which has a $0$ at $z=0$ and a pole at $z=a$ and ROC $|z|>|a|$.
+
+A left-sided exponential $-a^nu[-n-1]$ gives $X(z) = \frac{1}{1-az^{-1}}$ with the same pole/zero, but ROC $|z|<|a|$.
+
+\subsection{The Inverse z-transform}
+The inverse z-transform is
+\[
+    x[n] = \frac{1}{2\pi j} \oint_{C} X(z)z^{n-1}\,dz
+\]
+$C$ being a contour interval over a counterclockwise, closed contour in the region of convergence enclosing the origin.
+
+\subsection{Properties of the z-transform}
+Carrying the ROCs for each relation,
+\begin{itemize}
+	\item Linearity: $ax_1[n]+bx_2[n]\longleftrightarrow aX_1(z)+bX_2(z)$
+	\item Delay: $x[n-n_0] = z^{-n_0}X(z)$
+	\item Time Reversal: $x[-n]\longleftrightarrow X(z^{-1})$
+	\item Convolution: $x[n]*h[n] \longleftrightarrow X(z)H(z)$
+	\item Multiplication/Differentiation: $nx[n] \longleftrightarrow -z \dv{X(z)}{z}$
+\end{itemize}
+
+\subsubsection{Finite-Length Convolution}
+For $A(q) = \sum_{k}a_kq^k$, $B(q) = \sum_l b_lq^l$,
+\[
+    A(q)B(q) = \sum_n c_nq^n
+\]
+where $c_n = \sum_k a_kb_{n-k} = (a*b)[n]$.
+Finite-length convolution is polynomial multiplication.
+
+
+\section{Poles, zeros, and LTI system behavior}
+\subsection{Rational z-transforms}
+We consider the case where
+\[
+    X(z) = \frac{P(z)}{Q(z)}
+\]
+for polynomials $P(z),Q(z)$ (cancelling common factors).
+
+$P(z)=0$ gives the zeroes of the system, $Q(z)=0$ gives the poles of the system.
+
+The ROC of the z-transform of the sum of two terms is the intersection of the ROCs of the constituent terms' z-transforms.
+
+We can factor out to put the zeroes and poles into a standard form
+\[
+    X(z) = \frac{
+    \sum_{k=0}^{M}b_kz^{-k}
+    }{
+    \sum_{k=0}^{N}a_kz^{-k}
+    }
+    = \frac{
+    z^N\sum_{k=0}^{M}b_kz^{M-k}
+    }{
+    z^M\sum_{k=0}^{N}a_kz^{N-k}
+    }
+    = \frac{b_0 \prod_{k=1}^M (1-c_kz^{-1})}{a_0 \prod_{k=1}^N (1-d_kz^{-1})}
+\]
+where $c_k$ gives the nonzero zeroes and $d_k$ gives the nonzero poles.
+
+For $M<N$ and all poles being first order, we can write
+\[
+    X(z) = \sum_{k=1}^N \frac{A_k}{1-d_kz^{-1}}
+\]
+where the zeroes implicitly show up in the numerator.
+
+We use the Heaviside cover-up method to evaluate the coefficients:
+\[
+    (1-d_iz^{-1})X(z) + A_i + \sum_{k\ne i} A_k\frac{1-d_iz^{-1}}{1-d_kz^{-1}}
+\]
+\[
+    A_i = [(1-d_iz^{-1})X(z)]_{z=d_i}
+\]
+and each \[
+    \frac{A_k}{1-d_kz^{-1}} \longleftrightarrow \begin{cases}
+    A_kd_k^nu[n], & |z|>|d_k|\\
+    -A_kd_k^nu[-n-1], & |z|<|d_k|
+    \end{cases}
+\]
+
+For $M\ge N$, we add a polynomial for the $M-N$ numerator terms:
+\[
+    X(z) = \sum_{r=0}^{M-N}B_rz^{-r} + \sum_{k=1}^N \frac{A_k}{1-d_kz^{-1}}
+\]
+where $B_r$ are obtained from polynomial long division of the numerator until the remainder has degree $<N$.
+\[
+    B_rz^{-r} \longleftrightarrow B_r\delta[n-r]
+\]
+
+Each higher order pole of order $s$ can be written
+\[
+    X(z) = \sum_{m=1}^s \frac{C_m}{(1-d_iz^{-1})^m}
+\]
+and by Heaviside, the coefficients are
+\[
+    C_m = \frac{1}{(s-m)!(-d_i)^{s-m}}\qty{\dv[s-m]{w} [(1-d_iw)^sX(w^{-1})] }_{w=d_i^{-1}}
+\]
+
+\subsection{LTI System Behavior}
+The system function of an LTI system is the z-transform of the impulse response
+\[
+    H(z) \equiv \mathcal{Z}\qty{h[n]} = \sum_{n=-\infty}^\infty h[n]z^{-n}
+\]
+for a system at initial rest, $y[n] = x[n]*h[n] \Longleftrightarrow Y(z)=H(z)X(z)$, so $H(z) = \frac{Y(z)}{X(z)}$ when the ratio is defined.
+
+Partial-fraction expansion can be used to break up the convolution of infinite-length sequences into lower-order poles of known forms.
+
+\subsubsection{Solving Difference Equations with the z-transform}
+For $a_0\ne 0$, we write the difference equation
+\[
+    \sum_{k=0}^N a_k y[n-k] = \sum_{k=0}^M b_k x[n-k]
+\]
+Assuming initial rest, this is a causal LTI system. The linearity and time-shift properties allow us to write
+\[
+    Y(z)\sum_{k=0}^N a_k z^{-k} = X(z)\sum_{k=0}^M b_k z^{-k}
+\]
+\[
+    H(z) = \frac{Y(z)}{X(z)} = \frac{
+    \sum_{k=0}^M
+    b_k z^{-k}
+    }{\sum_{k=0}^Na_k z^{-k}}
+\]
+This is analogous to the employment of the Laplace Transform in differential equations.
+
+This process can also be reversed.
+
+\subsubsection{Relation of the ROC to System Behavior}
+The ROC is necessary and used to determine causality/BIBO stability.
+
+A causal $h[n]=0$ for $n=0$ shows up as an external ROC including $z=\infty$.
+
+A BIBO stable system includes $r=1$ (corresponding with the DTFT).
+
+A causal and stable system will have all poles strictly inside $|z| = 1$.
+
+\subsubsection{Frequency Response for Rational System Functions}
+The DTFT can be obtained from
+\[
+    H(e^\jw) = H(z)|_{z=e^\jw}
+\]
+The rational pole-zero representation allows for easy gain calculations when we use log scale:
+\[
+    G(\omega) = 20\log_{10}|H(e^\jw)| = 20\log_{10}\qty|\frac{b_0}{a_0}| + \sum_{k=1}^M 20 \log_{10}\qty|1-c_ke^{-\jw}| + \sum_{k=1}^N 20 \log_{10}\qty|1-d_ke^{-\jw}|
+\]
+
+The phase can also be calculated linearly from
+\[
+    \arg{H(e^\jw)} = \arg\qty(\frac{b_0}{a_0})
+        + \sum_{k=1}^M \arg(1 - c_k e^-\jw)
+        - \sum_{k=1}^N \arg(1 - d_k e^-\jw)
+\]
+
+For a first-order system with $0<r<1$, the pole at $z=0$ and a zero at $re^{j\theta}$
+\[
+    H(z)  = 1 - re^{j\theta}z^{-1}
+\]
+we can interpret $e^\jw$ and $H(z)$ as two vectors on the complex plane $v_1,v_2$. The difference between those vectors $v_3=v_1-v_2$ tells us the gain because
+\[
+    H(e^\jw) = \frac{z-re^{j\theta}}{z} = \frac{v_1-v_2}{v_1}
+\]
+\[
+    |H(e^\jw)| = \frac{|v_3|}{|v_1|} = |v_3|
+\]
+so the minimal gain is at $\theta = \omega$ and the maximum is $\pi$ away.
+
+For a second-order system with poles at $re^{\pm \theta}$, zeroes at $0$.
+\[
+    H(z) = \frac{z^2}{(z-re^{j\theta})(z-re^{-j\theta})}
+\]
+letting $v_3 = e^\jw$ and $v_1,v_2$ be the difference vectors, we can do similar analysis to find that
+\[
+    |H(e^\jw)| = \frac{|v_3|^2}{|v_1||v_2|} = \frac{1}{|v_1||v_2|}
+\]
+so near $\w=\theta$, there is high gain.
+
+\section{FIR filter design}
+FIR filters are designed with
+$h[n]=0$ outside $0\le n \le M$ (an $M+1$ long filter of order $M$)
+so there is simply a z-transform of the form
+\[
+    H(z) = \sum_{k=0}^M b_kz^{-k}
+\]
+Strategic windowing will yield desired characteristics.
+
+\section{IIR filter design}
+We consider the design of a causal, stable, rational infinite impulse response filter.
+Such a filter will take the form
+\[
+    H(z) = \frac{\sum_{k=0}^M b_kz^{-k}}{\sum_{k=0}^N a_kz^{-k}}
+\]
+where the poles are restricted to being inside $|z| = 1$.
+
+We specify a tolerance for the bands, for the passband we define $\delta_{p1}, \delta_{p2}$ where for $|\w|\le \w_p$
+\[
+    1-\delta_{p2} \le |H(e^\jw)| \le 1 + \delta_{p1}
+\]
+and for the stopband we define $\delta_s$ where for $\w_s\le |w|$
+\[
+    |H(e^\jw)| \le \delta_s
+\]
+between the pass and stop bands, we do not impose strict constraints.
+
+\subsection{Laplace 101}
+We design a mathematical prototype of our filter in continuous time $h_c$. The Laplace Transform is analogous to the z-transform in that is a weighted variant of the Fourier Transform. Taking $s=\sigma+j\Omega$
+\begin{align*}
+    H_c(s) &= \sum_{-\infty}^\infty h_c(t)e^{-st}\,dt\\
+    H_c(\sigma+j\Omega) &= \sum_{-\infty}^\infty h_c(t)e^{-\sigma t}e^{-j\Omega t}\,dt
+\end{align*}
+We note that the $\sigma=0$ line (imaginary axis) corresponds with the CT FT. For a simple pole $p=\sigma_p + j\Omega_p$, we get a term
+\[
+    \frac{1}{s-p} \longleftrightarrow e^{pt}u(t)
+\]
+and to maintain BIBO stability, we keep every $\sigma_p<0$ (left of the imaginary axis).
+
+\subsubsection{CT to DT Mapping}
+We must preserve frequency-response correspondence ($s=j\Omega \rightarrow z=e^\jw$) and stability ($\Re{s_k}<0\rightarrow|z_k|<1$).
+
+\subsection{Impulse Invariance}
+\[
+    h[n] = T_dh_c(nT_d)
+\]
+\[
+    H(e^\jw) = \sum_{r=-\infty}^\infty H_c(j\frac{\w + 2\pi r}{T_d})
+\]
+and if the shifted copies do not overlap, $H(e^\jw) = H_c(j\frac{\w}{T_d})$, $T_d$ is independently selected. $\Omega=\frac{\w}{T_d}$. However, a practical filter will have aliased spectral tails.
+
+For each pole, we have
+\[
+    H_c(s) = \sum_{k=1}^N \frac{A_k}{s-s_k} \Longleftrightarrow h_c(t) = \sum_{k=1}^N A_ke^{s_kt}u(t)
+\]
+and sampling gives
+\[
+    h[n] = \sum_{k=1}^N T_d A_ke^{s_kT_dn}u[n]
+    \Longleftrightarrow
+    H(z) = \sum_{k=1}^N \frac{T_dA_k}{1 -e^{s_kT_d}z^{-1}}
+\]
+so each pole $s_k=\sigma_k+j\Omega_k$ maps to
+\[
+    z_kk = e^{s_kT_d} = e^{\sigma_kT_d}e^{k\Omega_kT_d}
+\]
+preserving causal stability.
+
+\subsection{Example: Butterworth Filters}
+The order-$N$ Butterworth LP filter maintains
+\[
+    |H_c(j\Omega)|^2 \frac{1}{1+\qty(\frac{\Omega}{\Omega_c})^{2N}}
+\]
+a monotonically decreasing function that is bound to start at $1$,
+cross $\frac{1}{\sqrt{2}}\approx 3$ dB at $\Omega_c$, and gets sharper with higher $N$. We can solve for a satisfactory filter by using the constraints from before to make a system of equations. Rounding $N$ up to an integer value is necessary.
+
+\subsubsection{Solving for Poles}
+For $h_c(t)\in\mathbb{R}$, the conjugation of the Fourier Transform is $H_c(-j\Omega)$, so
+\[
+    |H_c(j\Omega)|^2 = H_c(j\Omega)\overline{H_c(j\Omega)} = H_c(j\Omega)H_c(-j\Omega)
+\]
+and for the imaginary axis, $s=j\Omega$, $\Omega = \frac{s}{j}$
+\[
+    H_c(j\Omega)H_c(-j\Omega) = \frac{1}{1+\qty(\frac{s}{j\Omega_c})^{2N}}
+\]
+where the poles are all on $|s|=\Omega_c$, and we choose the ones on the left side of the imaginary plane to maintain stability. The Heaviside method applies here. A real filter will have every pole and its conjugate, giving a real second-order term to the final $H(z)$.
+
+\subsection{Bilinear Transform}
+Define
+\[
+    H(z) = H_c\qty(\frac{2}{T_d}\frac{1-z^{-1}}{1+z^{-1}})
+\]
+with the inverse mapping $z = \frac{1+sT_d/2}{1-sT_d/2}$ going along the unit circle once as we traverse $\Omega$ from $-\infty$ to $\infty$.
+This nonlinear frequency mapping gives no aliasing.
+
+\[
+    |z|^2 = \frac{(1+\sigma T_d/2)^2+(\Omega T_d/2)^2}{(1-\sigma T_d/2)^2+(\Omega T_d/2)^2}
+\]
+subtracting numerator from denominator, we can see that for $\sigma<0$, $|z|<1$, $\sigma=0$, $|z|=1$.
+
+For $z=e^\jw$, the frequency mapping can be evaluated to yield
+\[
+    s = \frac{2}{T_d} \frac{e^{-\jw/2}(2j\sin(\w/2))}{e^{-\jw/2}(2\cos(\w/2))} = j\frac{2}{T_d}\tan(\w/2) = j\Omega
+\]
+\[
+    \Omega = \frac{2}{T_d}\tan(\frac{\w}{2})
+\]
+\[
+    \w = 2\arctan(\frac{\Omega T_d}{2})
+\]
+which compresses the HF spectrum.
 
 \end{document}
