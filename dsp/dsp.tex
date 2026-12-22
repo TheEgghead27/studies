@@ -511,9 +511,9 @@ For instance, the \textit{ideal} lowpass filter (which ``smooths out'' signals) 
     \end{cases}
 \]
 where we define this system from $[-\pi,\pi]$ since the frequency response is $2\pi$-periodic.
-The highpass, bandpass, and bandstop systems can be defined analogously.
+The highpass (HP), bandpass (BP), and bandstop (BS) systems can be defined analogously.
 
-Computing the iDTFT for the LP filter, we get
+Computing the iDTFT for the lowpass (LP) filter, we get
 \[
     x[n] = \frac{1}{2\pi} \int_{-\w_0}^{\w_0} e^{\jw n}\, d\omega= \frac{\sin(\w_cn)}{\pi n}
 \]
@@ -1259,12 +1259,115 @@ letting $v_3 = e^\jw$ and $v_1,v_2$ be the difference vectors, we can do similar
 \]
 so near $\w=\theta$, there is high gain.
 
-\iffalse
+\section{FIR filter design}
+FIR filters are designed with
+$h[n]=0$ outside $0\le n \le M$ (an $M+1$ long filter of order $M$)
+so there is simply a z-transform of the form
+\[
+    H(z) = \sum_{k=0}^M b_kz^{-k}
+\]
+Strategic windowing will yield desired characteristics.
 
-\section{FIR filter design
 \section{IIR filter design}
-\section{DSP design workflow and synthesis}
+We consider the design of a causal, stable, rational infinite impulse response filter.
+Such a filter will take the form
+\[
+    H(z) = \frac{\sum_{k=0}^M b_kz^{-k}}{\sum_{k=0}^N a_kz^{-k}}
+\]
+where the poles are restricted to being inside $|z| = 1$.
 
-\fi
+We specify a tolerance for the bands, for the passband we define $\delta_{p1}, \delta_{p2}$ where for $|\w|\le \w_p$
+\[
+    1-\delta_{p2} \le |H(e^\jw)| \le 1 + \delta_{p1}
+\]
+and for the stopband we define $\delta_s$ where for $\w_s\le |w|$
+\[
+    |H(e^\jw)| \le \delta_s
+\]
+between the pass and stop bands, we do not impose strict constraints.
+
+\subsection{Laplace 101}
+We design a mathematical prototype of our filter in continuous time $h_c$. The Laplace Transform is analogous to the z-transform in that is a weighted variant of the Fourier Transform. Taking $s=\sigma+j\Omega$
+\begin{align*}
+    H_c(s) &= \sum_{-\infty}^\infty h_c(t)e^{-st}\,dt\\
+    H_c(\sigma+j\Omega) &= \sum_{-\infty}^\infty h_c(t)e^{-\sigma t}e^{-j\Omega t}\,dt
+\end{align*}
+We note that the $\sigma=0$ line (imaginary axis) corresponds with the CT FT. For a simple pole $p=\sigma_p + j\Omega_p$, we get a term
+\[
+    \frac{1}{s-p} \longleftrightarrow e^{pt}u(t)
+\]
+and to maintain BIBO stability, we keep every $\sigma_p<0$ (left of the imaginary axis).
+
+\subsubsection{CT to DT Mapping}
+We must preserve frequency-response correspondence ($s=j\Omega \rightarrow z=e^\jw$) and stability ($\Re{s_k}<0\rightarrow|z_k|<1$).
+
+\subsection{Impulse Invariance}
+\[
+    h[n] = T_dh_c(nT_d)
+\]
+\[
+    H(e^\jw) = \sum_{r=-\infty}^\infty H_c(j\frac{\w + 2\pi r}{T_d})
+\]
+and if the shifted copies do not overlap, $H(e^\jw) = H_c(j\frac{\w}{T_d})$, $T_d$ is independently selected. $\Omega=\frac{\w}{T_d}$. However, a practical filter will have aliased spectral tails.
+
+For each pole, we have
+\[
+    H_c(s) = \sum_{k=1}^N \frac{A_k}{s-s_k} \Longleftrightarrow h_c(t) = \sum_{k=1}^N A_ke^{s_kt}u(t)
+\]
+and sampling gives
+\[
+    h[n] = \sum_{k=1}^N T_d A_ke^{s_kT_dn}u[n]
+    \Longleftrightarrow
+    H(z) = \sum_{k=1}^N \frac{T_dA_k}{1 -e^{s_kT_d}z^{-1}}
+\]
+so each pole $s_k=\sigma_k+j\Omega_k$ maps to
+\[
+    z_kk = e^{s_kT_d} = e^{\sigma_kT_d}e^{k\Omega_kT_d}
+\]
+preserving causal stability.
+
+\subsection{Example: Butterworth Filters}
+The order-$N$ Butterworth LP filter maintains
+\[
+    |H_c(j\Omega)|^2 \frac{1}{1+\qty(\frac{\Omega}{\Omega_c})^{2N}}
+\]
+a monotonically decreasing function that is bound to start at $1$,
+cross $\frac{1}{\sqrt{2}}\approx 3$ dB at $\Omega_c$, and gets sharper with higher $N$. We can solve for a satisfactory filter by using the constraints from before to make a system of equations. Rounding $N$ up to an integer value is necessary.
+
+\subsubsection{Solving for Poles}
+For $h_c(t)\in\mathbb{R}$, the conjugation of the Fourier Transform is $H_c(-j\Omega)$, so
+\[
+    |H_c(j\Omega)|^2 = H_c(j\Omega)\overline{H_c(j\Omega)} = H_c(j\Omega)H_c(-j\Omega)
+\]
+and for the imaginary axis, $s=j\Omega$, $\Omega = \frac{s}{j}$
+\[
+    H_c(j\Omega)H_c(-j\Omega) = \frac{1}{1+\qty(\frac{s}{j\Omega_c})^{2N}}
+\]
+where the poles are all on $|s|=\Omega_c$, and we choose the ones on the left side of the imaginary plane to maintain stability. The Heaviside method applies here. A real filter will have every pole and its conjugate, giving a real second-order term to the final $H(z)$.
+
+\subsection{Bilinear Transform}
+Define
+\[
+    H(z) = H_c\qty(\frac{2}{T_d}\frac{1-z^{-1}}{1+z^{-1}})
+\]
+with the inverse mapping $z = \frac{1+sT_d/2}{1-sT_d/2}$ going along the unit circle once as we traverse $\Omega$ from $-\infty$ to $\infty$.
+This nonlinear frequency mapping gives no aliasing.
+
+\[
+    |z|^2 = \frac{(1+\sigma T_d/2)^2+(\Omega T_d/2)^2}{(1-\sigma T_d/2)^2+(\Omega T_d/2)^2}
+\]
+subtracting numerator from denominator, we can see that for $\sigma<0$, $|z|<1$, $\sigma=0$, $|z|=1$.
+
+For $z=e^\jw$, the frequency mapping can be evaluated to yield
+\[
+    s = \frac{2}{T_d} \frac{e^{-\jw/2}(2j\sin(\w/2))}{e^{-\jw/2}(2\cos(\w/2))} = j\frac{2}{T_d}\tan(\w/2) = j\Omega
+\]
+\[
+    \Omega = \frac{2}{T_d}\tan(\frac{\w}{2})
+\]
+\[
+    \w = 2\arctan(\frac{\Omega T_d}{2})
+\]
+which compresses the HF spectrum.
 
 \end{document}
